@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code 漏洩リスク診断</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: Georgia, 'Times New Roman', serif;
+  background: #ffffff;
+  color: #111111;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+}
+.container {
+  width: 100%;
+  max-width: 400px;
+  padding: 40px 20px;
+}
+h1 {
+  font-size: 1.3rem;
+  font-weight: normal;
+  letter-spacing: 0.03em;
+  margin-bottom: 8px;
+}
+.subtitle {
+  font-size: 0.85rem;
+  margin-bottom: 48px;
+  line-height: 1.6;
+}
+.progress-bar {
+  width: 100%;
+  height: 2px;
+  background: #eee;
+  margin-bottom: 32px;
+}
+.progress-fill {
+  height: 100%;
+  background: #111;
+  transition: width 0.3s ease;
+  width: 0%;
+}
+.question-num {
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  margin-bottom: 16px;
+}
+.question-text {
+  font-size: 1.05rem;
+  line-height: 1.8;
+  margin-bottom: 32px;
+}
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.choice-btn {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  padding: 14px 16px;
+  background: #ffffff;
+  color: #111111;
+  border: 1.5px solid #111;
+  border-radius: 0;
+  cursor: pointer;
+  text-align: left;
+  transition: none;
+}
+.choice-btn:hover {
+  background: #ffffff;
+}
+.choice-btn:active {
+  background: #f5f5f5;
+}
+.start-btn {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.95rem;
+  padding: 14px 32px;
+  background: #111111;
+  color: #ffffff;
+  border: 1.5px solid #111;
+  border-radius: 0;
+  cursor: pointer;
+  display: block;
+  width: 100%;
+}
+.start-btn:hover {
+  background: #111111;
+}
+
+/* 結果画面 */
+.result-section { display: none; }
+
+.risk-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  margin-bottom: 8px;
+}
+.risk-number {
+  font-size: 3.5rem;
+  font-weight: normal;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+.risk-rank {
+  font-size: 1.1rem;
+  margin-bottom: 32px;
+}
+.risk-bar-bg {
+  width: 100%;
+  height: 6px;
+  background: #eee;
+  margin-bottom: 40px;
+}
+.risk-bar-fill {
+  height: 100%;
+  background: #111;
+  transition: width 1s ease;
+  width: 0%;
+}
+
+.result-divider {
+  border: none;
+  border-top: 1px solid #111;
+  margin: 32px 0;
+}
+
+.advice-title {
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  margin-bottom: 20px;
+}
+.advice-item {
+  margin-bottom: 24px;
+}
+.advice-item-label {
+  font-size: 0.85rem;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+.advice-item-text {
+  font-size: 0.85rem;
+  line-height: 1.7;
+}
+.advice-item-status {
+  font-size: 0.8rem;
+  margin-top: 4px;
+}
+
+.share-btn {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.95rem;
+  padding: 14px 32px;
+  background: #111111;
+  color: #ffffff;
+  border: 1.5px solid #111;
+  border-radius: 0;
+  cursor: pointer;
+  display: block;
+  width: 100%;
+  margin-top: 40px;
+  text-decoration: none;
+  text-align: center;
+}
+.share-btn:hover {
+  background: #111111;
+}
+
+.retry-btn {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.9rem;
+  padding: 12px 32px;
+  background: #ffffff;
+  color: #111111;
+  border: 1.5px solid #111;
+  border-radius: 0;
+  cursor: pointer;
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.credit {
+  font-size: 0.7rem;
+  text-align: center;
+  margin-top: 40px;
+  opacity: 0.5;
+}
+
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- スタート画面 -->
+  <div id="startScreen">
+    <h1>Claude Code<br>漏洩リスク診断</h1>
+    <p class="subtitle">
+      あなたのClaude Codeの使い方、<br>
+      情報漏洩のリスクはどれくらい？<br><br>
+      7つの質問に答えるだけで、<br>
+      セキュリティの危険度がわかります。
+    </p>
+    <button class="start-btn" onclick="startQuiz()">診断をはじめる</button>
+  </div>
+
+  <!-- 設問画面 -->
+  <div id="quizScreen" class="hidden">
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <div class="question-num" id="questionNum"></div>
+    <div class="question-text" id="questionText"></div>
+    <div class="choices" id="choices"></div>
+  </div>
+
+  <!-- 結果画面 -->
+  <div id="resultScreen" class="hidden">
+    <div class="risk-label">YOUR LEAK RISK</div>
+    <div class="risk-number" id="riskNumber"></div>
+    <div class="risk-rank" id="riskRank"></div>
+    <div class="risk-bar-bg">
+      <div class="risk-bar-fill" id="riskBarFill"></div>
+    </div>
+
+    <div id="adviceSection"></div>
+
+    <a class="share-btn" id="shareBtn" target="_blank" rel="noopener">X でシェア</a>
+    <button class="retry-btn" onclick="location.reload()">もう一度診断する</button>
+    <div class="credit">@claude_sodateya</div>
+  </div>
+
+</div>
+
+<script>
+const questions = [
+  {
+    id: 'permission',
+    text: 'Claude Codeがファイルを書き換えたり、コマンドを実行するとき、あなたはどうしていますか？',
+    choices: [
+      { text: '毎回「許可しますか？」と聞かれるので、内容を見て判断している', score: 0 },
+      { text: '基本は確認しているが、面倒なときは全部OKにしている', score: 1 },
+      { text: '全部自動で許可する設定にしている', score: 3 },
+      { text: 'よくわからない / 気にしたことがない', score: 2 }
+    ],
+    category: '権限設定',
+    advice: {
+      safe: '操作の確認をちゃんとしていて良い習慣です。',
+      danger: 'Claude Codeの操作を自動許可していると、意図しないファイル変更やコマンド実行が起きる可能性があります。Permission modeを「ask」にして、毎回確認する設定にしましょう。'
+    }
+  },
+  {
+    id: 'env',
+    text: 'APIキーやパスワードなどの機密情報、どこに保存していますか？',
+    choices: [
+      { text: '.envファイルに入れて、.gitignoreで除外している', score: 0 },
+      { text: 'コードの中に直接書いている', score: 3 },
+      { text: '一応ファイルは分けているが、gitignoreは設定していない', score: 2 },
+      { text: 'APIキーって何？ / よくわからない', score: 2 }
+    ],
+    category: 'API キー管理',
+    advice: {
+      safe: 'APIキーを.envで管理して.gitignoreで除外するのは正しい対策です。',
+      danger: 'APIキーやパスワードがコードに直接書かれていたり、gitignoreされていないと、GitHubに公開された瞬間に世界中から見えてしまいます。.envファイルに分離して.gitignoreに追加しましょう。'
+    }
+  },
+  {
+    id: 'push',
+    text: 'Claude Codeに「GitHubにプッシュして」と頼むとき、どうしていますか？',
+    choices: [
+      { text: '変更内容をdiffで確認してからプッシュしている', score: 0 },
+      { text: 'コミットメッセージだけ見てOKしている', score: 1 },
+      { text: 'そのまま任せている / 特に確認しない', score: 3 },
+      { text: 'プッシュは自分でやっている / 使っていない', score: 0 }
+    ],
+    category: 'プッシュ前の確認',
+    advice: {
+      safe: 'プッシュ前に変更を確認する習慣は情報漏洩防止に有効です。',
+      danger: '確認なしでプッシュすると、機密情報やデバッグ用の個人データがそのまま公開リポジトリに載ってしまうことがあります。プッシュ前は必ず git diff で変更内容を確認しましょう。'
+    }
+  },
+  {
+    id: 'repo',
+    text: 'GitHubのリポジトリの公開設定、意識していますか？',
+    choices: [
+      { text: '公開(Public) / 非公開(Private)を目的に応じて使い分けている', score: 0 },
+      { text: 'とりあえず全部Publicにしている', score: 2 },
+      { text: 'とりあえず全部Privateにしている', score: 0 },
+      { text: 'PublicとPrivateの違いがよくわからない', score: 3 }
+    ],
+    category: 'リポジトリ公開設定',
+    advice: {
+      safe: 'リポジトリの公開範囲を意識して使い分けられています。',
+      danger: 'Publicリポジトリはインターネット上の誰でも見られます。APIキー・個人情報・社内情報が含まれるプロジェクトは必ずPrivateにしましょう。意識せず全公開は危険です。'
+    }
+  },
+  {
+    id: 'claudemd',
+    text: 'CLAUDE.mdファイル（Claude Codeへの指示書）に、どんなことを書いていますか？',
+    choices: [
+      { text: 'プロジェクトのルールやコーディング規約だけ書いている', score: 0 },
+      { text: 'APIキーやパスワードも一緒に書いている', score: 3 },
+      { text: 'CLAUDE.mdは使っていない', score: 0 },
+      { text: 'CLAUDE.mdって何？', score: 1 }
+    ],
+    category: 'CLAUDE.md の管理',
+    advice: {
+      safe: 'CLAUDE.mdに機密情報を含めていないのは正しい運用です。',
+      danger: 'CLAUDE.mdはリポジトリに含まれるため、Publicリポジトリでは誰でも読めます。ここにAPIキーやパスワードを書くと、そのまま公開されてしまいます。機密情報は.envに分離しましょう。'
+    }
+  },
+  {
+    id: 'mcp',
+    text: 'MCPサーバー（外部ツール連携）を使っていますか？',
+    choices: [
+      { text: '使っていない', score: 0 },
+      { text: '公式や信頼できるもののみ使っている', score: 0 },
+      { text: '便利そうなものは気軽に追加している', score: 2 },
+      { text: 'MCPって何？ / よくわからない', score: 1 }
+    ],
+    category: 'MCP サーバー',
+    advice: {
+      safe: 'MCPサーバーの利用を適切に管理できています。',
+      danger: 'MCPサーバーはClaude Codeに外部ツールへのアクセス権を与えます。信頼できないMCPサーバーを入れると、データが意図しない場所に送信される恐れがあります。導入前に提供元を必ず確認しましょう。'
+    }
+  },
+  {
+    id: 'history',
+    text: 'Claude Codeとの会話に、個人情報や社外秘の情報を含めたことはありますか？',
+    choices: [
+      { text: '機密情報は入力しないよう意識している', score: 0 },
+      { text: 'たまに個人情報やパスワードを貼り付けることがある', score: 3 },
+      { text: '業務の社外秘データを分析させたことがある', score: 2 },
+      { text: '気にしたことがない', score: 2 }
+    ],
+    category: '会話内の機密情報',
+    advice: {
+      safe: '会話に機密情報を含めない意識ができています。',
+      danger: 'Claude Codeに入力した情報はAnthropicのサーバーに送信されます。個人情報や社外秘データを含めると、情報管理上のリスクになります。機密情報は直接入力せず、ローカルファイルで処理しましょう。'
+    }
+  }
+];
+
+let currentQuestion = 0;
+let answers = [];
+
+function startQuiz() {
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('quizScreen').classList.remove('hidden');
+  showQuestion();
+}
+
+function showQuestion() {
+  const q = questions[currentQuestion];
+  const total = questions.length;
+
+  document.getElementById('progressFill').style.width = ((currentQuestion) / total * 100) + '%';
+  document.getElementById('questionNum').textContent = 'QUESTION ' + (currentQuestion + 1) + ' / ' + total;
+  document.getElementById('questionText').textContent = q.text;
+
+  const choicesEl = document.getElementById('choices');
+  choicesEl.innerHTML = '';
+
+  // 選択肢をシャッフル（順番バイアスを減らす）
+  const shuffled = q.choices.map((c, i) => ({ ...c, originalIndex: i }));
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  shuffled.forEach(choice => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = choice.text;
+    btn.onclick = () => selectAnswer(choice.score);
+    choicesEl.appendChild(btn);
+  });
+}
+
+function selectAnswer(score) {
+  answers.push(score);
+  currentQuestion++;
+
+  if (currentQuestion < questions.length) {
+    showQuestion();
+  } else {
+    showResult();
+  }
+}
+
+function showResult() {
+  document.getElementById('quizScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.remove('hidden');
+
+  const maxScore = questions.length * 3;
+  const totalScore = answers.reduce((a, b) => a + b, 0);
+  const riskPercent = Math.round((totalScore / maxScore) * 100);
+
+  let rank, rankDetail;
+  if (riskPercent <= 15) {
+    rank = '安全';
+    rankDetail = 'セキュリティ意識が高く、適切な対策ができています。';
+  } else if (riskPercent <= 35) {
+    rank = 'やや注意';
+    rankDetail = '概ね安全ですが、いくつか改善できるポイントがあります。';
+  } else if (riskPercent <= 60) {
+    rank = '要注意';
+    rankDetail = 'いくつかの項目で情報漏洩のリスクがあります。';
+  } else {
+    rank = '危険';
+    rankDetail = '情報漏洩の可能性が高い状態です。すぐに対策を。';
+  }
+
+  document.getElementById('riskNumber').textContent = riskPercent + '%';
+  document.getElementById('riskRank').textContent = rank + ' — ' + rankDetail;
+
+  setTimeout(() => {
+    document.getElementById('riskBarFill').style.width = riskPercent + '%';
+  }, 100);
+
+  // アドバイス表示
+  const adviceSection = document.getElementById('adviceSection');
+  adviceSection.innerHTML = '<hr class="result-divider"><div class="advice-title">DIAGNOSIS</div>';
+
+  questions.forEach((q, i) => {
+    const score = answers[i];
+    const isSafe = score <= 1;
+    const div = document.createElement('div');
+    div.className = 'advice-item';
+    div.innerHTML =
+      '<div class="advice-item-label">' + q.category + '</div>' +
+      '<div class="advice-item-status">' + (isSafe ? '[ OK ]' : '[ ! ]') + '</div>' +
+      '<div class="advice-item-text">' + (isSafe ? q.advice.safe : q.advice.danger) + '</div>';
+    adviceSection.appendChild(div);
+  });
+
+  // シェアボタン
+  const dangerCount = answers.filter(s => s >= 2).length;
+  let shareText = 'Claude Code 漏洩リスク診断（@claude_sodateya）\n\n';
+  shareText += '漏洩リスク：' + riskPercent + '%（' + rank + '）\n';
+  if (dangerCount > 0) {
+    shareText += dangerCount + '個の項目に注意が必要でした';
+  } else {
+    shareText += '全項目クリア！安全な使い方ができています';
+  }
+  const shareUrl = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText);
+  document.getElementById('shareBtn').href = shareUrl;
+}
+</script>
+</body>
+</html>
